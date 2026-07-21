@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a reproducible x-playwright-poster failure without secrets.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: checkboxes
+    id: secrets
+    attributes:
+      label: Secret safety
+      options:
+        - label: I removed all cookies, tokens, account identifiers, screenshots showing secrets, HAR files, and Playwright traces.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.11.9"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Ubuntu 24.04"
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: Redact all secrets. Prefer env var names over values.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: JSON output
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Include relevant behavior without cookies or account identifiers.
+    validations:
+      required: true
