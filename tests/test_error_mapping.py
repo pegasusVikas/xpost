@@ -1,6 +1,6 @@
 from xpost.errors import ERROR_MESSAGES, ErrorCode, is_known_error_code, message_for
 from xpost.credentials import XCredentials
-from xpost.poster import MAX_TWEET_CHARS, post_tweet, validate_tweet_text
+from xpost.poster import MAX_TWEET_CHARS, delete_tweet, post_tweet, validate_tweet_text
 
 
 def test_required_error_codes_exist() -> None:
@@ -13,6 +13,10 @@ def test_required_error_codes_exist() -> None:
         "POST_BUTTON_DISABLED",
         "NO_RESPONSE",
         "X_POST_FAILED",
+        "TWEET_NOT_FOUND",
+        "DELETE_MENU_NOT_FOUND",
+        "DELETE_CONFIRM_NOT_FOUND",
+        "DELETE_FAILED",
         "BROWSER_ERROR",
         "CREDENTIALS_MISSING",
         "UNKNOWN_RESULT",
@@ -54,3 +58,17 @@ def test_post_tweet_maps_missing_credentials_before_browser_launch() -> None:
 
     assert result.success is False
     assert result.error_code == "CREDENTIALS_MISSING"
+
+
+def test_delete_tweet_maps_missing_credentials_before_browser_launch() -> None:
+    result = delete_tweet("123", XCredentials(auth_token=""))
+
+    assert result.success is False
+    assert result.error_code == "CREDENTIALS_MISSING"
+
+
+def test_delete_tweet_requires_tweet_id_before_browser_launch() -> None:
+    result = delete_tweet("", XCredentials(auth_token="token"))
+
+    assert result.success is False
+    assert result.error_code == "TWEET_NOT_FOUND"

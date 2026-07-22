@@ -18,6 +18,7 @@ changes its website.
 ## Features
 
 - Posts one text-only tweet through a local Playwright Chromium browser.
+- Deletes one of your tweets by id through a local Playwright Chromium browser.
 - Requires `auth_token`; supports optional `ct0` for compatibility.
 - Reads credentials from explicit CLI flags, environment variables, or `--env-file`.
 - Returns stable JSON from the CLI and Python API.
@@ -102,6 +103,12 @@ Run with a visible browser:
 x-post "hello" --env-file .env --headed
 ```
 
+Delete one of your tweets by id:
+
+```bash
+x-post --delete 1234567890 --env-file .env
+```
+
 Save opt-in debug screenshots for failures:
 
 ```bash
@@ -149,6 +156,10 @@ The CLI exits with `0` on success and non-zero on failure.
 - `POST_BUTTON_NOT_FOUND`: X changed the button selectors.
 - `POST_BUTTON_DISABLED`: X accepted the text field but would not enable posting.
 - `NO_RESPONSE` or `UNKNOWN_RESULT`: the tool did not confirm a CreateTweet result, so it reports failure instead of guessing.
+- `TWEET_NOT_FOUND`: the tweet does not exist, is not visible, or does not belong to this account.
+- `DELETE_MENU_NOT_FOUND`: the tweet menu did not expose a delete action.
+- `DELETE_CONFIRM_NOT_FOUND`: the delete confirmation button was not found.
+- `DELETE_FAILED`: X returned an error from the DeleteTweet request.
 - `BROWSER_ERROR`: install Chromium with `python -m playwright install chromium`.
 
 ## Limitations

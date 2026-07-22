@@ -12,7 +12,15 @@ from typing import Any
 from .credentials import CredentialsError, XCredentials
 from .errors import ErrorCode, message_for
 from .result import PostResult
-from .selectors import COMPOSE_TEXTAREA_SELECTORS, LOGGED_OUT_INDICATORS, POST_BUTTON_SELECTORS
+from .selectors import (
+    COMPOSE_TEXTAREA_SELECTORS,
+    DELETE_CONFIRM_BUTTON_SELECTORS,
+    DELETE_MENU_ITEM_SELECTORS,
+    LOGGED_OUT_INDICATORS,
+    POST_BUTTON_SELECTORS,
+    TWEET_CARET_SELECTORS,
+    TWEET_NOT_FOUND_INDICATORS,
+)
 
 MAX_TWEET_CHARS = 280
 DEFAULT_USER_AGENT = (
@@ -156,6 +164,121 @@ def post_tweet(
                 pass
 
 
+def delete_tweet(
+    tweet_id: str,
+    credentials: XCredentials,
+    options: PosterOptions | None = None,
+) -> PostResult:
+    """Delete one tweet by id and return a stable result object."""
+
+    tweet_id = str(tweet_id).strip()
+    if not tweet_id:
+        return PostResult.failure(ErrorCode.TWEET_NOT_FOUND, message_for(ErrorCode.TWEET_NOT_FOUND))
+
+    try:
+        credentials.validate()
+    except CredentialsError:
+        return PostResult.failure(ErrorCode.CREDENTIALS_MISSING, message_for(ErrorCode.CREDENTIALS_MISSING))
+    options = options or PosterOptions()
+
+    browser = None
+    context = None
+    try:
+        if sync_playwright is None:
+            return PostResult.failure(
+                ErrorCode.BROWSER_ERROR,
+                "Playwright is not installed. Run `pip install x-playwright-poster`.",
+            )
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(
+                headless=options.headless,
+                args=["--disable-blink-features=AutomationControlled", "--no-first-run"],
+            )
+            context = browser.new_context(
+                viewport={"width": 1920, "height": 1080},
+                user_agent=DEFAULT_USER_AGENT,
+                locale="en-US",
+            )
+            context.set_default_timeout(options.timeout_ms)
+            context.add_cookies(credentials.as_cookie_list())
+            page = context.new_page()
+
+            tweet_url = f"https://x.com/i/web/status/{tweet_id}"
+            page.goto(tweet_url, wait_until="domcontentloaded", timeout=options.timeout_ms)
+            _pause(3000, 5000)
+
+            if _is_logged_out(page):
+                _debug_screenshot(page, options.debug_dir, "delete-not-logged-in.png")
+                return PostResult.failure(ErrorCode.NOT_LOGGED_IN, message_for(ErrorCode.NOT_LOGGED_IN))
+
+            if _is_tweet_not_found(page):
+                _debug_screenshot(page, options.debug_dir, "tweet-not-found.png")
+                return PostResult.failure(ErrorCode.TWEET_NOT_FOUND, message_for(ErrorCode.TWEET_NOT_FOUND))
+
+            if options.dry_run:
+                return PostResult.success_result(tweet_id)
+
+            caret = _first_visible(page, TWEET_CARET_SELECTORS, timeout_ms=15_000)
+            if caret is None:
+                _debug_screenshot(page, options.debug_dir, "tweet-caret-not-found.png")
+                return PostResult.failure(ErrorCode.DELETE_MENU_NOT_FOUND, message_for(ErrorCode.DELETE_MENU_NOT_FOUND))
+
+            caret.click()
+            _pause(500, 1000)
+
+            delete_menu_item = _first_visible(page, DELETE_MENU_ITEM_SELECTORS, timeout_ms=5_000)
+            if delete_menu_item is None:
+                _debug_screenshot(page, options.debug_dir, "delete-menu-not-found.png")
+                return PostResult.failure(ErrorCode.DELETE_MENU_NOT_FOUND, message_for(ErrorCode.DELETE_MENU_NOT_FOUND))
+
+            delete_menu_item.click()
+            _pause(500, 1000)
+
+            confirm_button = _first_visible(page, DELETE_CONFIRM_BUTTON_SELECTORS, timeout_ms=5_000)
+            if confirm_button is None:
+                _debug_screenshot(page, options.debug_dir, "delete-confirm-not-found.png")
+                return PostResult.failure(
+                    ErrorCode.DELETE_CONFIRM_NOT_FOUND,
+                    message_for(ErrorCode.DELETE_CONFIRM_NOT_FOUND),
+                )
+
+            try:
+                with page.expect_response(
+                    lambda response: "/DeleteTweet" in response.url,
+                    timeout=max(30_000, options.timeout_ms),
+                ) as resp_info:
+                    confirm_button.click()
+
+                response = resp_info.value
+                body = response.text()
+                data = json.loads(body)
+                if response.ok and not data.get("errors"):
+                    return PostResult.success_result(tweet_id)
+                errors = data.get("errors")
+                if errors:
+                    return PostResult.failure(ErrorCode.DELETE_FAILED, _summarize_delete_errors(errors))
+                return PostResult.failure(
+                    ErrorCode.UNKNOWN_RESULT,
+                    "DeleteTweet response did not include a confirmed success or errors.",
+                )
+            except (PlaywrightError, json.JSONDecodeError):
+                _debug_screenshot(page, options.debug_dir, "delete-no-response.png")
+                return PostResult.failure(ErrorCode.NO_RESPONSE, "No DeleteTweet response was captured after confirming Delete.")
+    except PlaywrightError as exc:
+        return PostResult.failure(ErrorCode.BROWSER_ERROR, _safe_error_message(exc))
+    finally:
+        if context is not None:
+            try:
+                context.close()
+            except PlaywrightError:
+                pass
+        if browser is not None:
+            try:
+                browser.close()
+            except PlaywrightError:
+                pass
+
+
 def validate_tweet_text(text: str) -> PostResult | None:
     if not text or not text.strip():
         return PostResult.failure(ErrorCode.EMPTY_TEXT, message_for(ErrorCode.EMPTY_TEXT))
@@ -222,6 +345,16 @@ def _is_logged_out(page: Any) -> bool:
     return False
 
 
+def _is_tweet_not_found(page: Any) -> bool:
+    for selector in TWEET_NOT_FOUND_INDICATORS:
+        try:
+            if page.locator(selector).first.is_visible(timeout=1_000):
+                return True
+        except PlaywrightError:
+            continue
+    return False
+
+
 def _is_button_disabled(locator: Any) -> bool:
     try:
         if locator.is_disabled():
@@ -250,6 +383,13 @@ def _summarize_x_errors(errors: Any) -> str:
         return json.dumps(errors[:2], separators=(",", ":"))[:500]
     except Exception:
         return "X returned an error while creating the tweet."
+
+
+def _summarize_delete_errors(errors: Any) -> str:
+    try:
+        return json.dumps(errors[:2], separators=(",", ":"))[:500]
+    except Exception:
+        return "X returned an error while deleting the tweet."
 
 
 def _safe_error_message(exc: Exception) -> str:

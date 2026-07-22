@@ -14,6 +14,10 @@ class ErrorCode(StrEnum):
     POST_BUTTON_DISABLED = "POST_BUTTON_DISABLED"
     NO_RESPONSE = "NO_RESPONSE"
     X_POST_FAILED = "X_POST_FAILED"
+    TWEET_NOT_FOUND = "TWEET_NOT_FOUND"
+    DELETE_MENU_NOT_FOUND = "DELETE_MENU_NOT_FOUND"
+    DELETE_CONFIRM_NOT_FOUND = "DELETE_CONFIRM_NOT_FOUND"
+    DELETE_FAILED = "DELETE_FAILED"
     BROWSER_ERROR = "BROWSER_ERROR"
     CREDENTIALS_MISSING = "CREDENTIALS_MISSING"
     UNKNOWN_RESULT = "UNKNOWN_RESULT"
@@ -28,6 +32,10 @@ ERROR_MESSAGES: dict[str, str] = {
     ErrorCode.POST_BUTTON_DISABLED: "The X post button is disabled.",
     ErrorCode.NO_RESPONSE: "No CreateTweet response was captured after clicking Post.",
     ErrorCode.X_POST_FAILED: "X returned an error while creating the tweet.",
+    ErrorCode.TWEET_NOT_FOUND: "The tweet does not exist, is not visible, or does not belong to this account.",
+    ErrorCode.DELETE_MENU_NOT_FOUND: "Could not find the tweet delete menu item.",
+    ErrorCode.DELETE_CONFIRM_NOT_FOUND: "Could not find the delete confirmation button.",
+    ErrorCode.DELETE_FAILED: "X returned an error while deleting the tweet.",
     ErrorCode.BROWSER_ERROR: "Browser automation failed.",
     ErrorCode.CREDENTIALS_MISSING: "X_AUTH_TOKEN is required.",
     ErrorCode.UNKNOWN_RESULT: "The post result is uncertain; success was not confirmed.",

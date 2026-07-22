@@ -7,7 +7,7 @@ import sys
 
 from .credentials import CredentialsError, load_credentials
 from .errors import ErrorCode, message_for
-from .poster import PosterOptions, post_tweet, validate_tweet_text
+from .poster import PosterOptions, delete_tweet, post_tweet, validate_tweet_text
 from .result import PostResult
 
 
@@ -34,6 +34,17 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.dry_run:
         result = _dry_run(credentials, args)
+    elif args.delete:
+        result = delete_tweet(
+            args.delete,
+            credentials=credentials,
+            options=PosterOptions(
+                headless=not args.headed,
+                timeout_ms=args.timeout * 1000,
+                debug_dir=args.debug_dir,
+                dry_run=False,
+            ),
+        )
     else:
         validation_error = validate_tweet_text(text)
         if validation_error:
@@ -60,6 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Unofficial local Playwright tool for posting text to your own X account.",
     )
     parser.add_argument("text", nargs="?", help="Tweet text to post.")
+    parser.add_argument("--delete", metavar="TWEET_ID", help="Delete one of your tweets by id.")
     parser.add_argument("--stdin", action="store_true", help="Read tweet text from stdin.")
     parser.add_argument("--dry-run", action="store_true", help="Verify credentials and browser without posting.")
     parser.add_argument("--env-file", help="Load X_AUTH_TOKEN and X_CT0 from a specific .env file.")
